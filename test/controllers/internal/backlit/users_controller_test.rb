@@ -100,6 +100,37 @@ class Internal::Backlit::UsersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "New Name", user.name
   end
 
+  test "answers with a conflict when the email belongs to another Backlit login" do
+    holder = User.create!(name: "Holder", email_address: "shared@example.com", sso_provider: "backlit", sso_uid: "70")
+
+    assert_no_difference -> { User.count } do
+      post internal_backlit_users_url, params: {
+        sub: "71",
+        email: "Shared@example.com",
+        name: "Newcomer"
+      }.to_json, headers: @headers
+    end
+
+    assert_response :conflict
+    assert_equal({ "error" => "email_linked", "linked_sub" => "70" }, response.parsed_body)
+    assert_equal [ "Holder", "70" ], [ holder.reload.name, holder.sso_uid ]
+  end
+
+  test "answers with a conflict when a known login takes an email another account holds" do
+    User.create!(name: "Holder", email_address: "shared@example.com", sso_provider: "backlit", sso_uid: "70")
+    known = User.create!(name: "Known", email_address: "known@example.com", sso_provider: "backlit", sso_uid: "71")
+
+    post internal_backlit_users_url, params: {
+      sub: "71",
+      email: "shared@example.com",
+      name: "Known"
+    }.to_json, headers: @headers
+
+    assert_response :conflict
+    assert_equal "70", response.parsed_body["linked_sub"]
+    assert_equal "known@example.com", known.reload.email_address
+  end
+
   test "applies admin from Backlit to promote and demote Campfire administrators" do
     existing = User.create!(
       name: "Operator",

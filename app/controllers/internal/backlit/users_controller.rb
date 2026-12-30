@@ -1,6 +1,8 @@
 module Internal
   module Backlit
     class UsersController < BaseController
+      rescue_from ActiveRecord::RecordNotUnique, with: :render_email_linked
+
       def create
         user = upsert_user!
         render json: user_payload(user), status: :created
@@ -12,6 +14,14 @@ module Internal
       end
 
       private
+        # Tells Backlit which login holds the email, so it can carry on with everyone else.
+        def render_email_linked(error)
+          holder = User.find_by("LOWER(email_address) = ?", params[:email].to_s.downcase.strip)
+          raise error if holder.nil? || holder.sso_uid == params[:sub].to_s
+
+          render json: { error: "email_linked", linked_sub: holder.sso_uid }, status: :conflict
+        end
+
         def upsert_user!
           sub = params.require(:sub).to_s
           email = params.require(:email).to_s.downcase.strip
