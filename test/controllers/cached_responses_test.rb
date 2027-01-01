@@ -21,6 +21,8 @@ class CachedResponsesTest < ActionDispatch::IntegrationTest
 
   teardown do
     ResponseCache.instance.clear
+    # Variants aren't a fixture table, so reloading fixtures would leave one made here pointing at a deleted blob
+    ActiveStorage::VariantRecord.delete_all
     ActionController::Base.allow_forgery_protection = @previous_forgery
     Rails.cache = @previous_cache
     ActionController::Base.perform_caching = @previous_caching
@@ -178,6 +180,23 @@ class CachedResponsesTest < ActionDispatch::IntegrationTest
     assert_not_equal etag, response.headers["ETag"]
   end
 
+  test "a compressed page answers a browser's revalidation" do
+    get room_url(@room), headers: { "Accept-Encoding" => "gzip" }
+    assert_equal "gzip", response.headers["Content-Encoding"]
+    etag = response.headers["ETag"]
+    assert etag.present?
+    get room_url(@room), headers: { "Accept-Encoding" => "gzip", "If-None-Match" => etag }
+    assert_response :not_modified
+  end
+
+  test "a frame answers a browser's revalidation" do
+    get user_sidebar_url(:me), headers: { "Turbo-Frame" => "user_sidebar" }
+    etag = response.headers["ETag"]
+    assert etag.present?
+    get user_sidebar_url(:me), headers: { "Turbo-Frame" => "user_sidebar", "If-None-Match" => etag }
+    assert_response :not_modified
+  end
+
   test "origins and frame variants have separate entries" do
     get room_url(@room)
     ResponseCache.instance.expects(:write).twice
@@ -204,6 +223,18 @@ class CachedResponsesTest < ActionDispatch::IntegrationTest
     ResponseCache.instance.expects(:write).once
     get user_sidebar_url(:me)
     assert_includes response.body, "During authentication"
+  end
+
+  test "a cached message shows a custom emoji added after it was cached" do
+    message = @room.messages.create!(body: "Time to :wave:", creator: users(:david), client_message_id: "wave-later")
+
+    get room_url(@room)
+    assert_select "##{dom_id(message)} .message__body", text: /:wave:/
+
+    CustomEmoji.create!(name: "wave", image: fixture_file_upload("campfire.png", "image/png"), creator: users(:david))
+
+    get room_url(@room)
+    assert_select "##{dom_id(message)} .message__body img.custom-emoji[alt=':wave:']"
   end
 
   private

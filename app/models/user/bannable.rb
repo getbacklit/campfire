@@ -26,7 +26,8 @@ module User::Bannable
   end
 
   def remove_banned_content
-    messages.each do |message|
+    # Up to the last one there is now: the ban may be lifted, and more messages posted, before this is done
+    messages.find_each(finish: messages.maximum(:id).to_i) do |message|
       message.destroy
       message.broadcast_remove
     end
@@ -34,7 +35,9 @@ module User::Bannable
 
   private
     def create_bans_from_sessions
-      sessions.pluck(:ip_address).compact_blank.uniq.each do |ip|
+      addresses = sessions.pluck(:ip_address).compact_blank.uniq
+
+      addresses.select { Ban.public_address?(it) }.each do |ip|
         bans.create!(ip_address: ip)
       end
     end

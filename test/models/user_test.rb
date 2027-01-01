@@ -1,6 +1,11 @@
 require "test_helper"
 
 class UserTest < ActiveSupport::TestCase
+  test "first_name is the first word of the name" do
+    assert_equal "David", User.new(name: "David Heinemeier Hansson").first_name
+    assert_equal "Kevin", User.new(name: "Kevin").first_name
+  end
+
   test "user does not prevent very long passwords" do
     users(:david).update(password: "secret" * 50)
     assert users(:david).valid?
@@ -12,6 +17,22 @@ class UserTest < ActiveSupport::TestCase
     assert User.find(users(:david).id).update(name: "Dave", password_challenge: "")
     assert User.find(users(:david).id).update(password: "a new secret123456", password_challenge: "secret123456")
     assert User.find(users(:david).id).update(password: "another secret123456")
+  end
+
+  test "a password challenge is checked whenever the email address would change" do
+    assert_not User.find(users(:david).id).update(email_address: "david@example.com", password_challenge: "")
+    assert_not User.find(users(:david).id).update(email_address: "david@example.com", password_challenge: "not my password")
+    assert User.find(users(:david).id).update(email_address: "david@37signals.com", password_challenge: "")
+    assert User.find(users(:david).id).update(email_address: "david@example.com", password_challenge: "secret123456")
+    assert User.find(users(:david).id).update(email_address: "david@37signals.com")
+  end
+
+  test "a blank email address is no email address" do
+    user = users(:david)
+    user.update!(email_address: "")
+
+    assert_nil user.reload.email_address
+    assert User.find(user.id).update(name: "Dave", email_address: "", password_challenge: "")
   end
 
   test "creating users grants membership to the open rooms" do

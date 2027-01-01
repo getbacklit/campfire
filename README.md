@@ -9,6 +9,7 @@ expect, including:
 - Search
 - Notifications (via Web Push)
 - @mentions
+- Custom emoji
 - API, with support for bot integrations
 
 ## Running your own Campfire instance
@@ -17,6 +18,20 @@ Campfire's Docker image contains everything needed for a fully-functional,
 single-machine deployment. This includes the web app, background jobs, caching,
 file serving, and SSL. You can use our pre-built image at
 `ghcr.io/basecamp/once-campfire:latest`, or build your own from this repo.
+
+### Requirements
+
+1 CPU core and 512MB of RAM are enough to run Campfire and serve a modest number of people using it simultaneously.
+
+Campfire scales with the number of CPU cores it's given. The more cores it has, the more people it can serve simultaneously,
+but with each extra core it will use more memory.
+
+| CPU cores | Simultaneous people | Campfire memory (idle – active) |
+|---:|---:|---:|
+| 1 | Up to 2,000 | ~320 – 540 MB |
+| 2 | Up to 4,000 | ~580 – 960 MB |
+| 4 | Up to 6,000 | ~1.1 – 1.7 GB |
+| 8 | 8,000+ | ~1.8 – 2.8 GB |
 
 ### Deploying with ONCE
 
@@ -43,17 +58,16 @@ once deploy ghcr.io/basecamp/once-campfire --host chat.example.com
 
 If you'd rather run the Docker image yourself, you can read more about that in the [self-hosting guide](docs/self-hosting.md).
 
-> [!TIP]
-> When you start Campfire for the first time, you'll be guided through a wizard to create an admin account.
-> The email address that you enter for the admin account will be visible on the sign-in page, it's there so
-> that people have someone to contact if they need help with their account. If that bothers you, put in any
-> email address you want and create yourself a new admin account.
+### Configuration
 
-Authenticated room, message, sidebar and search pages use a bounded 64 MiB cache per worker.
-Set `CAMPFIRE_RESPONSE_CACHE_MB=0` to disable it. Every request still checks authentication
-and room access; commits from any SQLite writer invalidate complete cached HTML and gzip bodies.
-Native HTML, JSON and stream fragments have a separate 64 MiB memory limit per worker;
-shared rate limits retain their existing store.
+Campfire is configured with environment variables. The [configuration reference](docs/configuration.md) lists all of them.
+
+Campfire doesn't require any external dependencies, but some features may require additional configuration:
+- Everything that uses email requires SMTP credentials to be configured
+
+### Troubleshooting
+
+The [runbook](docs/runbook.md) has fixes for problems that can show up on a running Campfire.
 
 ## Other implementations
 
@@ -75,6 +89,9 @@ KLOC counts backend code plus executable code in templates; excludes plain HTML,
 Measured with 16 concurrent clients on an AMD Ryzen AI MAX+ 395 with 32 GB RAM,
 with four hardware cores allocated to each app.
 
+To run the Rails HTTP workloads locally, see the [benchmark harness and usage instructions](https://github.com/basecamp/once-campfire-rust/blob/main/bench/run)
+in the Rust repository.
+
 ## Development
 
 You are welcome - and encouraged - to modify Campfire to your liking.
@@ -83,7 +100,3 @@ Please see our [development guide](docs/development.md) for how to get Campfire 
 ## Security
 
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability and a description of our trust model.
-
-Browser writes use Rails’ `Sec-Fetch-Site` header-only protection and `Origin` check.
-HTTPS requires browser metadata; plain HTTP retains the missing-header fallback.
-Forms contain no CSRF tokens. Existing cookies, bot APIs and signed uploads remain compatible.
