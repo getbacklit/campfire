@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = [ "image", "dialog", "zoomedImage", "download", "share" ]
+  static targets = [ "image", "dialog", "zoomedImage", "download", "share", "save" ]
 
   open(event) {
     event.preventDefault()
@@ -14,17 +14,25 @@ export default class extends Controller {
     this.zoomedImageTarget.src = ""
     this.downloadTarget.href = ""
     this.#setShare({ lightboxUrlValue: "", lightboxFilenameValue: "", lightboxTypeValue: "" })
+    this.#setSave({ lightboxUrlValue: "", lightboxFilenameValue: "", lightboxTypeValue: "" })
   }
 
   #set(target) {
     this.zoomedImageTarget.src = target.href
     this.downloadTarget.href = target.dataset.lightboxUrlValue;
     this.#setShare(target.dataset)
+    this.#setSave(target.dataset)
   }
 
   #setShare({ lightboxUrlValue, lightboxFilenameValue, lightboxTypeValue }) {
     this.shareTarget.dataset.webShareFilenameValue = lightboxFilenameValue
     this.shareTarget.dataset.webShareTypeValue = lightboxTypeValue
     this.shareTarget.dataset.webShareFilesValue = lightboxUrlValue
+  }
+
+  #setSave({ lightboxUrlValue, lightboxFilenameValue, lightboxTypeValue }) {
+    this.saveTarget.dataset.saveFileFilenameValue = lightboxFilenameValue || ""
+    this.saveTarget.dataset.saveFileTypeValue = lightboxTypeValue || ""
+    this.saveTarget.dataset.saveFileUrlValue = lightboxUrlValue || ""
   }
 }

@@ -35,10 +35,12 @@ class Messages::AttachmentPresentation
     def video_preview_tag
       width, height = preview_dimensions
 
-      inline_media_dimension_constraints(width, height) do
-        tag.video \
-          src: rails_blob_path(message.video_source), poster: video_poster_url,
-          controls: true, preload: :none, width: "100%", height: "100%", class: "message__attachment"
+      tag.div class: "message__video" do
+        inline_media_dimension_constraints(width, height) do
+          tag.video \
+            src: rails_blob_path(message.video_source), poster: video_poster_url,
+            controls: true, preload: :none, width: "100%", height: "100%", class: "message__attachment"
+        end + save_button
       end
     end
 
@@ -116,6 +118,18 @@ class Messages::AttachmentPresentation
     def share_button
       tag.button class: "btn message__action-btn", style: "--width: auto;", data: { controller: "web-share", action: "web-share#share", web_share_files_value: download_url, web_share_filename_value: filename, web_share_type_value: message.attachment.content_type } do
         broadcast_image_tag("share.svg", aria: { hidden: "true" }, size: 20) + tag.span("Share #{ filename }", class: "for-screen-reader")
+      end
+    end
+
+    def save_button
+      tag.button type: "button", class: "btn message__save-btn", aria: { label: "Save #{ filename }" }, data: {
+        controller: "save-file",
+        action: "pointerdown->save-file#prepare save-file#save",
+        save_file_url_value: download_url,
+        save_file_filename_value: filename,
+        save_file_type_value: message.attachment.content_type
+      } do
+        broadcast_image_tag("download.svg", aria: { hidden: "true" }, size: 20) + tag.span("Save")
       end
     end
 
