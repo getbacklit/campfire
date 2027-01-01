@@ -119,6 +119,17 @@ class MessagesHelperTest < ActionView::TestCase
     assert_match %r{<video[^>]+poster="[^"]*/representations/[^"]*alpha-centuri}, presentation
   end
 
+  test "message_presentation puts a Save button on a video with the original file" do
+    presentation = Nokogiri::HTML5.fragment(view.message_presentation(attachment_message("alpha-centuri.mov", "video/quicktime", processed: true)))
+    button = presentation.at_css("button.message__save-btn")
+
+    assert_equal "Save alpha-centuri.mov", button["aria-label"]
+    assert_equal "alpha-centuri.mov", button["data-save-file-filename-value"]
+    assert_equal "video/quicktime", button["data-save-file-type-value"]
+    assert_match %r{disposition=attachment}, button["data-save-file-url-value"]
+    assert_match %r{alpha-centuri\.mov}, button["data-save-file-url-value"]
+  end
+
   test "message_presentation shows a video whose poster wasn't made without one, rather than making it on view" do
     presentation = view.message_presentation(attachment_message("alpha-centuri.mov", "video/quicktime", processed: false))
 

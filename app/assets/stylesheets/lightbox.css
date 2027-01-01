@@ -43,6 +43,12 @@
   justify-self: start;
 }
 
+.lightbox__btn--save {
+  align-self: end;
+  grid-area: 1/1;
+  justify-self: start;
+}
+
 .lightbox__image {
   grid-area: 1/1;
   max-inline-size: calc(100dvw - (var(--inline-space) * 2) - env(safe-area-inset-left) - env(safe-area-inset-right));

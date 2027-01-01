@@ -21,4 +21,18 @@
     <%= image_tag "share.svg", aria: { hidden: "true" } %>
     <span class="for-screen-reader">Share file</span>
   </button>
+
+  <button class="lightbox__btn--save btn"
+      type="button"
+      data-controller="save-file"
+      data-action="pointerdown->save-file#prepare save-file#save"
+      data-save-file-url-value=""
+      data-save-file-filename-value=""
+      data-save-file-type-value=""
+      data-save-file-prefetch-value="true"
+      data-lightbox-target="save"
+      aria-label="Save file">
+    <%= image_tag "download.svg", aria: { hidden: "true" } %>
+    <span class="for-screen-reader">Save file</span>
+  </button>
 </dialog>
