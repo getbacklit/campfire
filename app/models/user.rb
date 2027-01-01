@@ -1,5 +1,5 @@
 class User < ApplicationRecord
-  include Avatar, Bannable, Bot, Mentionable, Role, Transferable
+  include Avatar, Bannable, Bot, EmailNotifiable, EmailVerification, Mentionable, Role, Transferable
 
   has_many :memberships, dependent: :delete_all
   has_many :rooms, through: :memberships
@@ -10,6 +10,7 @@ class User < ApplicationRecord
   has_many :push_subscriptions, class_name: "Push::Subscription", dependent: :delete_all
 
   has_many :boosts, dependent: :destroy, foreign_key: :booster_id
+  has_many :custom_emojis, dependent: :nullify, foreign_key: :creator_id
   has_many :searches, dependent: :delete_all
 
   has_many :sessions, dependent: :destroy
@@ -17,15 +18,21 @@ class User < ApplicationRecord
 
   enum :status, %i[ active deactivated banned ], default: :active
 
+  normalizes :email_address, with: -> { it.presence }
+
   has_secure_password validations: false
   validate :sso_users_cannot_change_password, if: :will_save_change_to_password_digest?
-  validate :password_challenge_matches, if: :will_save_change_to_password_digest?, unless: -> { password_challenge.nil? }
+  validate :password_challenge_matches, if: :will_save_change_to_credentials?, unless: -> { password_challenge.nil? }
 
   after_create_commit :grant_membership_to_open_rooms
   after_update :sign_out_all_sessions, if: :saved_change_to_password_digest?
 
   scope :ordered, -> { order("LOWER(name)") }
-  scope :filtered_by, ->(query) { where("name like ?", "%#{query}%") }
+  scope :filtered_by, ->(query) { where("unicode_casefold(name) like unicode_casefold(?)", "%#{query}%") }
+
+  def first_name
+    name.split.first
+  end
 
   def sso?
     sso_provider.present?
@@ -67,8 +74,14 @@ class User < ApplicationRecord
       errors.add :password, "is managed in Backlit"
     end
 
-    # The profile always sets password_challenge, and it's checked whenever the save would change the password; scripts
-    # that reset one don't set it.
+    # The email address counts too: with it alone, whoever got into the account could
+    # take it over. SSO users cannot change either field through Campfire.
+    def will_save_change_to_credentials?
+      will_save_change_to_password_digest? || will_save_change_to_email_address?
+    end
+
+    # The profile always sets password_challenge, and it's checked whenever the save would change the password or the
+    # email address; scripts that reset one don't set it.
     def password_challenge_matches
       unless password_digest_was.present? && BCrypt::Password.new(password_digest_was).is_password?(password_challenge)
         errors.add :password_challenge, :invalid
