@@ -73,20 +73,3 @@
   animation: shake 400ms both;
   outline: 2px solid var(--color-negative);
 }
-
-.message__video {
-  display: grid;
-  gap: 0.4em;
-  justify-items: start;
-}
-
-.btn.message__save-btn {
-  --btn-border-radius: 2em;
-  --btn-padding: 0.35em 0.8em;
-
-  aspect-ratio: auto;
-  block-size: auto;
-  display: inline-flex;
-  font-size: 0.9rem;
-  inline-size: auto;
-}

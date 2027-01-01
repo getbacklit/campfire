@@ -26,10 +26,28 @@ class SavingFilesTest < ApplicationSystemTestCase
     assert_shared_types [ "image/jpeg" ]
   end
 
+  test "the chat shows a video with no Save button" do
+    join_room rooms(:designers)
+
+    assert_selector "##{dom_id(@video)} video.message__attachment"
+    assert_no_selector "##{dom_id(@video)} .message__save-btn"
+    assert_no_selector "##{dom_id(@video)} .lightbox__btn--save"
+  end
+
+  test "the video viewer has the same Save button as a photo" do
+    join_room rooms(:designers)
+    open_lightbox @video
+
+    assert_selector ".lightbox__video", visible: true
+    assert_selector ".lightbox__btn--save", visible: true
+    assert_no_selector ".message__save-btn"
+  end
+
   test "saving a video shares the original file" do
     join_room rooms(:designers)
     stub_share_sheet
-    save_video_button.click
+    open_lightbox @video
+    save_photo_button.click
 
     assert_shared [ "alpha-centuri.mov" ]
     assert_shared_types [ "video/quicktime" ]
@@ -53,14 +71,50 @@ class SavingFilesTest < ApplicationSystemTestCase
   test "a video that took too long to download waits for another tap" do
     join_room rooms(:designers)
     stub_share_sheet refusing: 1
-    save_video_button.click
+    open_lightbox @video
+    save_photo_button.click
 
-    assert_selector ".message__save-btn[aria-label='Ready, tap to save']"
+    assert_selector ".lightbox__btn--save[aria-label='Ready, tap to save']"
     assert_shared []
 
-    save_video_button.click
+    save_photo_button.click
 
     assert_shared [ "alpha-centuri.mov" ]
+  end
+
+  test "a wide video stays inside the chat on a phone" do
+    video = post_wide_video
+    join_room rooms(:designers)
+    page.driver.browser.manage.window.resize_to(390, 844)
+
+    assert_selector "##{dom_id(video)} video.message__attachment"
+    assert_no_selector "##{dom_id(video)} .message__save-btn"
+
+    overflow = page.evaluate_script <<~JS
+      (() => {
+        const message = document.querySelector("##{dom_id(video)}")
+        const body = message.querySelector(".message__body")
+        const clip = message.querySelector("video.message__attachment")
+        const bodyBox = body.getBoundingClientRect()
+        const videoBox = clip.getBoundingClientRect()
+        return {
+          videoRight: videoBox.right,
+          bodyRight: bodyBox.right,
+          videoWidth: videoBox.width,
+          bodyWidth: bodyBox.width,
+          viewportWidth: window.innerWidth
+        }
+      })()
+    JS
+
+    assert overflow["videoRight"] <= overflow["bodyRight"] + 1,
+      "Video right #{overflow["videoRight"]} overflowed chat body right #{overflow["bodyRight"]}"
+    assert overflow["videoWidth"] <= overflow["bodyWidth"] + 1,
+      "Video width #{overflow["videoWidth"]} overflowed chat body width #{overflow["bodyWidth"]}"
+    assert overflow["videoRight"] <= overflow["viewportWidth"] + 1,
+      "Video right #{overflow["videoRight"]} overflowed viewport width #{overflow["viewportWidth"]}"
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   test "moving to another picture drops the one waiting for another tap" do
@@ -92,6 +146,16 @@ class SavingFilesTest < ApplicationSystemTestCase
     def post_file(filename, content_type)
       rooms(:designers).messages.create_with_attachment! creator: users(:jz), client_message_id: filename,
         attachment: { io: file_fixture(filename).open, filename: filename, content_type: content_type }
+    end
+
+    def post_wide_video
+      @wide_video_file = Tempfile.new([ "wide-chat-video", ".mp4" ])
+      @wide_video_file.close
+      system "ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=1",
+        "-t", "1", "-pix_fmt", "yuv420p", @wide_video_file.path, exception: true
+
+      rooms(:designers).messages.create_with_attachment! creator: users(:jz), client_message_id: "wide-chat-video",
+        attachment: { io: File.open(@wide_video_file.path), filename: "wide-chat-video.mp4", content_type: "video/mp4" }
     end
 
     def stub_share_sheet(refusing: 0)
@@ -135,10 +199,6 @@ class SavingFilesTest < ApplicationSystemTestCase
 
     def save_photo_button
       find(".lightbox__btn--save")
-    end
-
-    def save_video_button
-      find("##{dom_id(@video)} .message__save-btn")
     end
 
     def assert_shared(filenames)
