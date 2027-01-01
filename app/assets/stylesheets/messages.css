@@ -340,8 +340,10 @@
   }
 }
 
-img.message__attachment {
+img.message__attachment,
+video.message__attachment {
   cursor: zoom-in;
+  max-inline-size: 100%;
 }
 
 .message__actions {
