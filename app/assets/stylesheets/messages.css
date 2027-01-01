@@ -340,16 +340,13 @@
   }
 }
 
-img.message__attachment {
+img.message__attachment,
+video.message__attachment {
   cursor: zoom-in;
 }
 
 video.message__attachment {
   max-inline-size: 100%;
-}
-
-.message__save-btn {
-  margin-block-start: 0.4em;
 }
 
 .message__actions {

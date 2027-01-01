@@ -119,19 +119,17 @@ class MessagesHelperTest < ActionView::TestCase
     assert_match %r{<video[^>]+poster="[^"]*/representations/[^"]*alpha-centuri}, presentation
   end
 
-  test "message_presentation puts one Save button on a video with the original file" do
+  test "message_presentation opens a video in the viewer with the original file for Save" do
     presentation = Nokogiri::HTML5.fragment(view.message_presentation(attachment_message("alpha-centuri.mov", "video/quicktime", processed: true)))
-    buttons = presentation.css("button.message__save-btn")
-    button = buttons.first
+    link = presentation.at_css("a[data-action~='lightbox#open']")
 
-    assert_equal 1, buttons.size
-    assert_equal "Save alpha-centuri.mov", button["aria-label"]
-    assert_equal "alpha-centuri.mov", button["data-save-file-filename-value"]
-    assert_equal "video/quicktime", button["data-save-file-type-value"]
-    assert_match %r{disposition=attachment}, button["data-save-file-url-value"]
-    assert_match %r{alpha-centuri\.mov}, button["data-save-file-url-value"]
-    assert presentation.at_css("video[controls]")
-    assert_nil presentation.at_css("a[data-action~='lightbox#open']")
+    assert_nil presentation.at_css("button.message__save-btn")
+    assert presentation.at_css("video.message__attachment")
+    assert_equal "video", link["data-lightbox-media-value"]
+    assert_equal "alpha-centuri.mov", link["data-lightbox-filename-value"]
+    assert_equal "video/quicktime", link["data-lightbox-type-value"]
+    assert_match %r{disposition=attachment}, link["data-lightbox-url-value"]
+    assert_match %r{alpha-centuri\.mov}, link["data-lightbox-url-value"]
   end
 
   test "message_presentation shows a video whose poster wasn't made without one, rather than making it on view" do

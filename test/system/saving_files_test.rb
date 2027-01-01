@@ -26,18 +26,28 @@ class SavingFilesTest < ApplicationSystemTestCase
     assert_shared_types [ "image/jpeg" ]
   end
 
-  test "a video plays inline and has one Save button" do
+  test "the chat shows a video with no Save button" do
     join_room rooms(:designers)
 
-    assert_selector "##{dom_id(@video)} video.message__attachment[controls]"
-    assert_selector "##{dom_id(@video)} .message__save-btn", count: 1, visible: true
-    assert_no_selector "##{dom_id(@video)} a[data-action~='lightbox#open']"
+    assert_selector "##{dom_id(@video)} video.message__attachment"
+    assert_no_selector "##{dom_id(@video)} .message__save-btn"
+    assert_no_selector "##{dom_id(@video)} .lightbox__btn--save"
+  end
+
+  test "the video viewer has the same Save button as a photo" do
+    join_room rooms(:designers)
+    open_lightbox @video
+
+    assert_selector ".lightbox__video", visible: true
+    assert_selector ".lightbox__btn--save", visible: true
+    assert_no_selector ".message__save-btn"
   end
 
   test "saving a video shares the original file" do
     join_room rooms(:designers)
     stub_share_sheet
-    save_video_button.click
+    open_lightbox @video
+    save_photo_button.click
 
     assert_shared [ "alpha-centuri.mov" ]
     assert_shared_types [ "video/quicktime" ]
@@ -61,12 +71,13 @@ class SavingFilesTest < ApplicationSystemTestCase
   test "a video that took too long to download waits for another tap" do
     join_room rooms(:designers)
     stub_share_sheet refusing: 1
-    save_video_button.click
+    open_lightbox @video
+    save_photo_button.click
 
-    assert_selector ".message__save-btn[aria-label='Ready, tap to save']"
+    assert_selector ".lightbox__btn--save[aria-label='Ready, tap to save']"
     assert_shared []
 
-    save_video_button.click
+    save_photo_button.click
 
     assert_shared [ "alpha-centuri.mov" ]
   end
@@ -76,8 +87,8 @@ class SavingFilesTest < ApplicationSystemTestCase
     join_room rooms(:designers)
     page.driver.browser.manage.window.resize_to(390, 844)
 
-    assert_selector "##{dom_id(video)} video.message__attachment[controls]"
-    assert_selector "##{dom_id(video)} .message__save-btn", count: 1
+    assert_selector "##{dom_id(video)} video.message__attachment"
+    assert_no_selector "##{dom_id(video)} .message__save-btn"
 
     overflow = page.evaluate_script <<~JS
       (() => {
@@ -188,10 +199,6 @@ class SavingFilesTest < ApplicationSystemTestCase
 
     def save_photo_button
       find(".lightbox__btn--save")
-    end
-
-    def save_video_button
-      find("##{dom_id(@video)} .message__save-btn")
     end
 
     def assert_shared(filenames)
